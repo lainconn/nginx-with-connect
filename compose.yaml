@@ -1,0 +1,66 @@
+services:
+    app:
+        image: ollama-client:latest
+        # container_name: nginx_app
+        deploy:
+            mode: replicated
+            replicas: 3
+        volumes:
+            - ./src/app.py:/app/app.py
+        networks:
+            - offline
+        depends_on:
+            - nginx-balancer
+            - ollama-1
+            - ollama-2
+            - webgate
+    nginx-balancer:
+        image: nginx:latest
+        container_name: nginx_balancer
+        volumes:
+            - ./docker/nginx-balancer/nginx.conf:/etc/nginx/nginx.conf
+        networks:
+            - offline
+    ollama-1:
+        image: ollama/ollama:latest
+        container_name: nginx-ollama-1
+        environment:
+            - HTTPS_PROXY=http://webgate:80
+        volumes:
+            - ollama_storage:/root/.ollama
+        networks:
+            - offline
+    ollama-2:
+        image: ollama/ollama:latest
+        container_name: nginx-ollama-2
+        environment:
+            - HTTPS_PROXY=http://webgate:80
+        volumes:
+            - ollama_storage:/root/.ollama
+        networks:
+            - offline
+    webgate:
+        image: nginx-with-connect:latest
+        container_name: nginx_webgate
+        volumes:
+            - ./docker/nginx-with-connect/nginx.conf:/usr/local/nginx/nginx.conf
+        networks:
+            online:
+                priority: 2
+            offline:
+                priority: 1
+
+
+networks:
+    offline:
+        driver: bridge
+        internal: true
+    online:
+        enable_ipv6: true
+        driver: bridge
+        internal: false
+
+
+volumes:
+    ollama_storage:
+
